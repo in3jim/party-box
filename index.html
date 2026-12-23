@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>聯誼派對籤筒＆任務分組</title>
+  <style>
+    :root {
+      --bg: #141625;
+      --card: #1e2238;
+      --card-dark: #171a2c;
+      --accent: #ff6b6b;
+      --accent2: #4ecdc4;
+      --text: #f7f9fc;
+      --muted: #9aa3b8;
+      --border: #303756;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+      padding: 18px 14px 56px;
+    }
+    header {
+      width: 100%; max-width: 780px; display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 1.35rem; margin: 0; letter-spacing: 1px; }
+    .btn-ghost {
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 8px 12px; border-radius: 10px; cursor: pointer; font-size: 0.88rem;
+    }
+    .btn-ghost:hover { border-color: var(--accent2); }
+
+    /* 主分頁（桌面 6 欄，手機 3x2） */
+    .tabs {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px;
+      width: 100%; max-width: 780px; margin-bottom: 14px;
+    }
+    @media (max-width: 600px) { .tabs { grid-template-columns: repeat(3, 1fr); } }
+    .tab {
+      background: var(--card); border: 2px solid transparent; color: var(--muted);
+      padding: 11px 4px; border-radius: 12px; cursor: pointer; font-weight: bold;
+      font-size: 0.88rem; transition: 0.2s; text-align: center;
+    }
+    .tab.active { border-color: var(--accent2); color: var(--text); background: #262c47; }
+
+    /* 標籤篩選 */
+    .sub-filters {
+      display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+      margin-bottom: 14px; min-height: 32px; width: 100%; max-width: 780px;
+    }
+    .chip {
+      background: #252a42; border: 1px solid #3a4163; color: var(--muted);
+      padding: 6px 14px; border-radius: 999px; cursor: pointer; font-size: 0.85rem;
+    }
+    .chip.active { background: var(--accent2); color: #101320; border-color: var(--accent2); font-weight: bold; }
+
+    /* 抽籤舞台 */
+    .stage {
+      width: 100%; max-width: 780px; min-height: 250px;
+      background: var(--card); border-radius: 20px; padding: 30px 22px 42px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+      border: 1px solid var(--border); position: relative; margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-block; background: rgba(78, 205, 196, 0.16); color: var(--accent2);
+      padding: 5px 14px; border-radius: 999px; font-size: 0.9rem; font-weight: bold;
+      margin-bottom: 16px;
+    }
+    .result-text {
+      font-size: clamp(1.25rem, 3.4vw, 1.9rem); line-height: 1.5; font-weight: 700;
+      word-break: break-word;
+    }
+    .options-box {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px;
+    }
+    .option-pill {
+      background: #282f4d; border: 1px solid #444e78; color: #fff;
+      padding: 8px 14px; border-radius: 12px; font-size: 0.96rem; font-weight: 600;
+    }
+    .counter {
+      position: absolute; bottom: 12px; right: 16px; font-size: 0.84rem; color: var(--muted);
+    }
+
+    /* 快問快答倒數列 */
+    .qa-timer-bar {
+      width: 100%; max-width: 780px; background: var(--card-dark);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 14px; margin-bottom: 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+    }
+    .timer-left { display: flex; align-items: center; gap: 8px; }
+    .timer-input {
+      width: 62px; background: #101320; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 6px; font-size: 1rem; font-weight: bold; text-align: center;
+    }
+    .timer-display {
+      font-size: 1.75rem; font-weight: 800; font-variant-numeric: tabular-nums;
+      color: var(--accent2); min-width: 88px; text-align: center;
+    }
+    .timer-display.urgent { color: var(--accent); }
+    .timer-display.done { color: var(--accent); animation: pulse 0.5s ease-in-out 3; }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+    .timer-actions { display: flex; gap: 8px; }
+    .timer-btn {
+      background: var(--accent2); color: #101320; border: none; font-weight: bold;
+      padding: 9px 14px; border-radius: 10px; cursor: pointer; font-size: 0.92rem;
+    }
+    .timer-btn.running { background: var(--accent); color: #fff; }
+
+    /* 抽籤按鈕列 */
+    .controls {
+      display: flex; gap: 10px; width: 100%; max-width: 780px; flex-wrap: wrap;
+    }
+    .draw-btn {
+      flex: 2; min-width: 150px; background: linear-gradient(135deg, #ff6b6b, #ff8e53);
+      border: none; color: white; font-size: 1.15rem; font-weight: bold;
+      padding: 14px; border-radius: 14px; cursor: pointer;
+      box-shadow: 0 6px 20px rgba(255, 107, 107, 0.3);
+    }
+    .draw-btn:active { transform: scale(0.98); }
+    .skip-btn {
+      flex: 1; min-width: 105px; background: #2c3354; border: 1px solid #465080; color: var(--text);
+      padding: 14px 10px; border-radius: 14px; cursor: pointer; font-size: 0.95rem; font-weight: bold;
+    }
+    .reset-btn {
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+      padding: 14px 12px; border-radius: 14px; cursor: pointer; font-size: 0.88rem;
+    }
+    .toast { font-size: 0.85rem; color: var(--accent2); margin-top: 8px; min-height: 20px; }
+
+    /* 各分頁下方：可收合題庫管理區 */
+    .manager-box {
+      width: 100%; max-width: 780px; margin-top: 14px;
+      background: var(--card-dark); border: 1px solid var(--border); border-radius: 16px;
+      overflow: hidden;
+    }
+    .manager-header {
+      width: 100%; background: transparent; border: none; color: var(--text);
+      padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+      cursor: pointer; font-size: 0.96rem; font-weight: bold;
+    }
+    .manager-header:hover { background: rgba(255,255,255,0.03); }
+    .manager-body {
+      display: none; padding: 0 14px 16px; border-top: 1px solid var(--border);
+    }
+    .manager-box.open .manager-body { display: block; }
+    .manager-arrow { transition: transform 0.2s; color: var(--muted); }
+    .manager-box.open .manager-arrow { transform: rotate(180deg); }
+
+    /* 新增列 */
+    .add-row {
+      display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 0;
+      border-bottom: 1px dashed var(--border); margin-bottom: 10px;
+    }
+    .add-row input, .add-row select {
+      background: #101320; color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.92rem;
+    }
+    .add-row select { flex: 0 0 auto; }
+    .add-row .grow { flex: 1 1 180px; min-width: 0; }
+    .add-row .tag-input { flex: 0 1 120px; min-width: 90px; }
+    .btn-add {
+      background: var(--accent2); color: #101320; border: none; font-weight: bold;
+      padding: 10px 16px; border-radius: 10px; cursor: pointer; font-size: 0.92rem;
+      white-space: nowrap;
+    }
+
+    /* 題庫列表（每排一題＋刪除） */
+    .item-list {
+      display: flex; flex-direction: column; gap: 8px;
+      max-height: 420px; overflow-y: auto; padding-right: 2px;
+    }
+    .item-row {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+      background: var(--card); border: 1px solid #2a304d; border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .item-content { flex: 1; min-width: 0; font-size: 0.92rem; line-height: 1.45; word-break: break-word; }
+    .item-tag {
+      display: inline-block; background: rgba(78, 205, 196, 0.16); color: var(--accent2);
+      font-size: 0.76rem; font-weight: bold; padding: 2px 8px; border-radius: 6px;
+      margin-right: 6px; vertical-align: middle;
+    }
+    .item-opts {
+      margin-top: 5px; font-size: 0.8rem; color: var(--muted);
+    }
+    .btn-del {
+      background: rgba(255, 107, 107, 0.14); color: #ff8585; border: 1px solid rgba(255, 107, 107, 0.3);
+      border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 0.82rem;
+      flex-shrink: 0;
+    }
+    .btn-del:hover { background: var(--accent); color: #fff; }
+    .manager-footer {
+      display: flex; justify-content: flex-end; margin-top: 12px;
+    }
+
+    /* 任務分組區塊 */
+    .group-section { display: none; width: 100%; max-width: 780px; }
+    .group-section.active { display: block; }
+    .group-inputs {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; margin-bottom: 16px;
+    }
+    .editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 600px) { .editor-grid { grid-template-columns: 1fr; } }
+    .field label { display: block; font-weight: bold; font-size: 0.9rem; margin-bottom: 6px; color: var(--accent2); }
+    textarea {
+      width: 100%; background: #101320; color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      font-size: 0.9rem; line-height: 1.5; resize: vertical;
+    }
+    .group-results {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;
+      margin-top: 16px;
+    }
+    .task-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+    }
+    .task-card h3 { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent2); display: flex; justify-content: space-between; }
+    .member-tag {
+      display: inline-block; padding: 5px 11px; border-radius: 8px; margin: 4px 4px 0 0;
+      font-size: 0.95rem; font-weight: 600;
+    }
+    .member-m { background: rgba(78, 205, 196, 0.18); color: #8be9e2; }
+    .member-f { background: rgba(255, 107, 107, 0.2); color: #ffadad; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎲 聯誼派對籤筒</h1>
+  </header>
+
+  <!-- 分頁按鈕 -->
+  <div class="tabs">
+    <button class="tab active" data-tab="qa" onclick="switchTab('qa')">⚡ 快問快答</button>
+    <button class="tab" data-tab="who" onclick="switchTab('who')">🌌 你是誰</button>
+    <button class="tab" data-tab="game" onclick="switchTab('game')">🎮 遊戲</button>
+    <button class="tab" data-tab="punish" onclick="switchTab('punish')">😅 懲罰</button>
+    <button class="tab" data-tab="truth" onclick="switchTab('truth')">💘 真心話</button>
+    <button class="tab" data-tab="group" onclick="switchTab('group')">👥 任務分組</button>
+  </div>
+
+  <!-- 籤筒區塊 -->
+  <div id="lotteryArea" style="width:100%; display:flex; flex-direction:column; align-items:center;">
+    <div class="sub-filters" id="subFilters"></div>
+
+    <div class="stage">
+      <div class="badge" id="resultTag">準備就緒</div>
+      <div class="result-text" id="resultText">按下「抽一張」開始！</div>
+      <div class="options-box" id="optionsBox"></div>
+      <div class="counter" id="counter"></div>
+    </div>
+
+    <!-- 快問快答專屬倒數計時器 -->
+    <div class="qa-timer-bar" id="qaTimerBar">
+      <div class="timer-left">
+        <span style="font-size:0.88rem; color:var(--muted);">⏱️ 倒數</span>
+        <input type="number" id="qaSecondsInput" class="timer-input" min="1" max="300" value="5" onchange="onTimerSettingChange()">
+        <span style="font-size:0.88rem; color:var(--muted);">秒</span>
+      </div>
+      <div class="timer-display" id="qaTimerDisplay">5.0s</div>
+      <div class="timer-actions">
+        <button class="timer-btn" id="qaTimerBtn" onclick="toggleQaTimer()">▶ 開始</button>
+        <button class="btn-ghost" onclick="resetQaTimer()">↺</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="draw-btn" onclick="draw(false)">🎰 抽一張</button>
+      <button class="skip-btn" onclick="draw(true)">⏭️ 跳過重抽</button>
+      <button class="reset-btn" onclick="resetDrawn()">重置已抽</button>
+    </div>
+    <div class="toast" id="toastMsg"></div>
+
+    <!-- 該分頁專屬：可收合題庫管理區 -->
+    <section class="manager-box" id="managerBox">
+      <button class="manager-header" onclick="toggleManager()">
+        <span id="managerTitle">📝 管理題庫</span>
+        <span class="manager-arrow">▼</span>
+      </button>
+      <div class="manager-body">
+        <div class="add-row" id="addRow"></div>
+        <div class="item-list" id="itemList"></div>
+        <div class="manager-footer">
+          <button class="btn-ghost" onclick="resetCurrentTabDefault()">恢復本頁預設題庫</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 任務分組區塊 -->
+  <section class="group-section" id="groupSection">
+    <div class="group-inputs">
+      <div class="editor-grid">
+        <div class="field">
+          <label>👦 男生名單（用逗號或換行分隔）</label>
+          <textarea id="inputBoys" style="min-height:85px;" placeholder="小明, 阿哲, 凱文, 大頭"></textarea>
+        </div>
+        <div class="field">
+          <label>👧 女生名單（用逗號或換行分隔）</label>
+          <textarea id="inputGirls" style="min-height:85px;" placeholder="小美, 婷婷, 佳佳, 宣宣"></textarea>
+        </div>
+      </div>
+      <div class="field" style="margin-top:12px;">
+        <label>📋 任務與人數（一行一個，格式：任務名稱, 人數）</label>
+        <textarea id="inputTasks" style="min-height:95px;"></textarea>
+      </div>
+      <div class="controls" style="margin-top:12px;">
+        <button class="draw-btn" onclick="assignTasks()">🎲 隨機男女混搭分組</button>
+      </div>
+    </div>
+    <div class="group-results" id="groupResults"></div>
+  </section>
+
+<script>
+  const TAB_NAMES = {
+    qa: "快問快答",
+    who: "你是誰",
+    game: "遊戲",
+    punish: "懲罰",
+    truth: "真心話"
+  };
+
+  function makeDefaults() {
+    return {
+      qa: [
+        { tag: "填空題", text: "【限時挑戰】快速講出 3 個討厭的食物，或 3 個家鄉必去地點！", options: [] },
+        { tag: "填空題", text: "上一次唱歌是什麼時候？", options: [] },
+        { tag: "選擇題", text: "如果對方很久沒回訊息你會怎麼辦？", options: ["多密他幾次", "打給他", "封鎖他", "繼續等待回應"] },
+        { tag: "選擇題", text: "選一個超能力！", options: ["隱形", "吃不胖", "任意門", "時間暫停", "飛行", "讀心術", "預測未來"] },
+        { tag: "選擇題", text: "在友情中你最重視哪一部分？", options: ["義氣相挺", "聊得來有共鳴", "尊重彼此邊界", "隨Call隨到"] },
+        { tag: "選擇題", text: "出門旅遊你是哪一派？", options: ["J人行軍派（排滿滿）", "P人隨性派（睡到自然醒）"] },
+        { tag: "選擇題", text: "休假充電模式是哪一種？", options: ["一定要出門見人", "在家躺平滑手機"] },
+        { tag: "選擇題", text: "早餐習慣是？", options: ["一定要吃飽", "直接睡到吃午餐"] },
+        { tag: "選擇題", text: "火鍋裡絕對不能放哪個？", options: ["芋頭", "香菜", "南瓜", "都可以"] },
+        { tag: "填空題", text: "如果我只有半天去你的城市，你只准帶我去吃一家店，你會推哪家？", options: [] },
+        { tag: "填空題", text: "說一個你覺得「北部」跟「中南部」生活最衝擊的差別！", options: [] },
+        { tag: "填空題", text: "手搖飲的終極必點是什麼？甜度冰塊怎麼調？", options: [] },
+        { tag: "選擇題", text: "你是哪一種回訊息派？", options: ["訊息秒回派", "意念回覆派"] },
+        { tag: "填空題", text: "說一個大家第一次看到你，絕對猜不到的「反差萌」或隱藏性格", options: [] },
+        { tag: "填空題", text: "說出（現場某個人名字）的三個優點", options: [] },
+        { tag: "填空題", text: "說出三句「我想跟某個人分享 xxx」", options: [] },
+        { tag: "填空題", text: "被取過最難聽的綽號是什麼？", options: [] },
+        { tag: "填空題", text: "最害怕的動物是什麼？", options: [] },
+        { tag: "填空題", text: "無法接受的擇偶標準？（不良嗜好、太胖、暴牙、負債、沒朋友、家庭關係不好、交往過很多人、自戀）", options: [] },
+        { tag: "選擇題", text: "你會選擇哪一個？", options: ["你愛的人", "愛你的人"] },
+        { tag: "填空題", text: "你談過最久的戀愛是多久？", options: [] },
+        { tag: "選擇題", text: "你相信哪一種愛情？", options: ["一見鍾情", "日久生情"] },
+        { tag: "選擇題", text: "能夠接受遠距離戀愛嗎？", options: ["可以接受", "無法接受", "看對象決定"] },
+        { tag: "填空題", text: "告白過幾次？", options: [] },
+        { tag: "填空題", text: "你絕對不會交往的星座是什麼？", options: [] },
+        { tag: "填空題", text: "覺得自己最有魅力的三個特質？", options: [] },
+        { tag: "填空題", text: "最喜歡台灣夜市的什麼小吃？", options: [] },
+        { tag: "填空題", text: "喜歡的女性／男性類型？", options: [] },
+        { tag: "填空題", text: "喜歡的運動？", options: [] },
+        { tag: "填空題", text: "買過最雷的東西？", options: [] },
+        { tag: "填空題", text: "最想收到什麼禮物？", options: [] },
+        { tag: "選擇題", text: "飲料甜度你是哪一派？", options: ["螞蟻人", "無糖人", "微糖剛剛好"] },
+        { tag: "填空題", text: "近期在看的劇或者動漫是什麼？", options: [] },
+        { tag: "填空題", text: "被誤會的話會怎麼做？", options: [] },
+        { tag: "填空題", text: "欣賞什麼樣人格特質的人？", options: [] },
+        { tag: "選擇題", text: "未來會想要有小孩嗎？", options: ["想生", "不想生", "看另一半"] },
+        { tag: "填空題", text: "可以選擇的話會想投胎成什麼？", options: [] },
+        { tag: "選擇題", text: "IKEA 你都怎麼唸？", options: ["I-KEA（宜家）", "Ai-KEA（愛奇亞）"] },
+        { tag: "填空題", text: "最喜歡的藝人或者 YouTuber？", options: [] },
+        { tag: "填空題", text: "IG 帳號名稱的由來？", options: [] },
+        { tag: "填空題", text: "最愛的三個水果？", options: [] },
+        { tag: "選擇題", text: "更喜歡吃菜還是更喜歡吃肉？", options: ["吃肉派", "吃菜派", "都喜歡"] },
+        { tag: "選擇題", text: "咖哩飯拌還是不拌？", options: ["絕對拌勻", "絕對不拌"] },
+        { tag: "選擇題", text: "你是「居然」派還是「竟然」派？", options: ["居然派", "竟然派"] },
+        { tag: "填空題", text: "你最不擅長的事情是什麼？", options: [] },
+        { tag: "填空題", text: "最常說的口頭禪是什麼？", options: [] },
+        { tag: "填空題", text: "除了台灣以外最喜歡的國家？", options: [] },
+        { tag: "填空題", text: "開冷氣最常開幾度？", options: [] },
+        { tag: "填空題", text: "排序「酸、甜、苦、辣」的喜歡程度！", options: [] },
+        { tag: "選擇題", text: "喜歡抒情歌還是饒舌歌？", options: ["抒情歌", "饒舌歌", "都喜歡"] },
+        { tag: "選擇題", text: "喜歡告白還是喜歡被告白？", options: ["主動告白", "被告白"] },
+        { tag: "選擇題", text: "喜歡獨處還是熱鬧？", options: ["喜歡獨處", "喜歡熱鬧"] },
+        { tag: "填空題", text: "喜歡的約會地點？", options: [] }
+      ],
+      who: [
+        "如果可以選擇世界上任何人共進晚餐，你會選誰？",
+        "對你來說，怎樣才算是「完美」的一天？",
+        "對於自己未來可能的死因，你有沒有特別的預感？",
+        "你人生中最想感謝的事是什麼？",
+        "如果有後悔藥，你最想用在哪裡？",
+        "如果你能活到 90 歲，並且可以選擇讓你的心智或身體在後 60 年都保持在 30 歲的狀態，你會選心智還是身體？",
+        "有什麼事情想做很久了，但還沒去做？原因是什麼？",
+        "你最珍貴的回憶是什麼？",
+        "你最糟糕的回憶是什麼？",
+        "你的家庭關係親密且溫暖嗎？你覺得自己童年比大多數人快樂嗎？",
+        "如果你知道自己會在一年內突然離世，你會改變目前的生活方式嗎？為什麼？",
+        "有什麼事情是你認為絕對不能拿來開玩笑的？",
+        "如果今晚就會離世，而且無法與任何人聯繫，你最遺憾沒說出口的是什麼？為什麼還沒說？",
+        "成為你的好友必須具備什麼？",
+        "你覺得吵架什麼話最傷人？",
+        "如果跟另一半沒有共同話題了，你會怎麼辦？",
+        "冷暴力和語言暴力最受不了哪一個？",
+        "你覺得出軌或者劈腿是可以被原諒的嗎？"
+      ].map(t => ({ tag: "你是誰", text: t, options: [] })),
+      game: [
+        { tag: "計時器", text: "【盲按 10.00 秒】蓋住螢幕憑感覺停表，誤差最大的人抽懲罰！", options: [] },
+        { tag: "計時器", text: "【男女雙人接力】1男1女合作盲按，兩人加起來最接近 15.00 秒獲勝！", options: [] },
+        { tag: "計時器", text: "【定時炸彈】設定 20-45 秒隨機倒數，輪流講出主題詞（如水果／超商食物）並傳給下一人，響鈴者受罰。", options: [] },
+        { tag: "無道具", text: "【抓一樣】剪刀石頭布，相同手勢的人必須馬上牽手，落單或抓錯的人懲罰！", options: [] },
+        { tag: "無道具", text: "【折手指】輪流說一件自己做過的事，沒做過的人折一根手指，先折完 5 根受罰。", options: [] },
+        { tag: "無道具", text: "【逛三園】「星期天逛三園，什麼園？動物園／水果園！」講不出來或重複就輸。", options: [] },
+        { tag: "無道具", text: "【大風吹】吹有戴眼鏡、吹住北部、吹今天有喝酒的人…最後沒位子的人抽懲罰！", options: [] },
+        { tag: "撲克牌", text: "【終極密碼】每人抽一張牌放頭上不能看，輪流報數字，報出的數字跟自己頭上數字一樣就要喝酒！", options: [] },
+        { tag: "撲克牌", text: "【心臟病】輪流翻牌喊 1 到 13，數字對到就拍牌，最慢的收牌或抽懲罰。", options: [] },
+        { tag: "撲克牌", text: "【比大小】每人抽一張貼在額頭（自己不能看），猜自己是不是最小，最小者受罰。", options: [] },
+        { tag: "酒", text: "【喝不喝】一個人蒙著眼睛，其他人指著在場某個人（包括蒙眼的人）問喝不喝，如果答喝（可說喝幾口），被指中的人就要喝並換他蒙眼！", options: [] },
+        { tag: "酒", text: "【數 21】輪流報數，每一次都可以比前一次的數字 +1～3，數到 21 的人就要喝！", options: [] }
+      ],
+      punish: [
+        "【全場服務生】幫在場每個人倒一次飲料／酒，或去冰箱補一次冰塊。",
+        "【誇誇大師】盯著左邊的人的眼睛，真誠誇獎對方 3 個優點（不能敷衍）。",
+        "【語氣反差】用「超浮誇偶像劇主角」或「Siri 語氣」唸完下一位抽籤者的題目。",
+        "【二選一】清唱副歌 15 秒，或者把手放上測謊機回答全場指定的一個問題！",
+        "【隔天大廚】獲得明天早餐（章魚燒／熱壓吐司）主廚頭銜，可指定一位異性當副手。",
+        "【免死金牌】逃過一劫！但要指定另一個人代替你喝一口或抽一題。",
+        "親左／右邊的人一下！",
+        "喝一杯大家為你調配的酒！",
+        "和左／右邊的人交換衣服穿！",
+        "現場拍一個醜照發限時動態！"
+      ].map(t => ({ tag: "懲罰", text: t, options: [] })),
+      truth: [
+        "你今天出門前，有特別為了這場聯誼照鏡子打扮超過 15 分鐘嗎？",
+        "在場有沒有人是你「第一眼看到就覺得是你的菜」？",
+        "你覺得一個人做什麼小舉動，會讓你瞬間覺得「這個人好加分」？",
+        "上一次分手是因為什麼？",
+        "做過最浪漫的事是什麼？",
+        "現在最喜歡的人是誰？",
+        "最久幾天沒洗澡？",
+        "被甩過幾次？",
+        "上一次撒謊是什麼時候？撒謊內容是什麼？",
+        "敢跟現在喜歡的人告白嗎？",
+        "最反感的行為是什麼？",
+        "初戀在幾歲？",
+        "如果你已經有另一半了，你又遇到心動的人，你會怎麼做？",
+        "有約炮或者買春過嗎？",
+        "有劈腿或出軌過嗎？",
+        "人生中告白過幾次？",
+        "給現場中的某人打幾分？"
+      ].map(t => ({ tag: "真心話", text: t, options: [] }))
+    };
+  }
+
+  function loadData() {
+    try {
+      const saved = localStorage.getItem("party_v3_data");
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return makeDefaults();
+  }
+
+  function saveData() {
+    localStorage.setItem("party_v3_data", JSON.stringify(state.data));
+  }
+
+  let state = {
+    tab: "qa",
+    tag: "全部",
+    data: loadData(),
+    drawn: { qa: new Set(), who: new Set(), game: new Set(), punish: new Set(), truth: new Set() },
+    lastPicked: null,
+    isRolling: false
+  };
+
+  // --- 倒數計時器 ---
+  let qaTimerInterval = null;
+  let qaRemainingMs = 5000;
+  let qaLastWholeSec = 5;
+  let audioCtx = null;
+
+  function playBeep(freq, duration) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  function getConfiguredMs() {
+    const val = parseFloat(document.getElementById("qaSecondsInput").value);
+    const sec = isNaN(val) || val < 1 ? 5 : Math.min(300, val);
+    return Math.round(sec * 1000);
+  }
+
+  function onTimerSettingChange() {
+    const ms = getConfiguredMs();
+    localStorage.setItem("party_v3_qa_sec", ms / 1000);
+    resetQaTimer();
+  }
+
+  function updateTimerUI() {
+    const el = document.getElementById("qaTimerDisplay");
+    const sec = Math.max(0, qaRemainingMs) / 1000;
+    el.textContent = sec === 0 ? "時間到!" : `${sec.toFixed(1)}s`;
+    el.classList.toggle("urgent", sec > 0 && sec <= 3);
+    el.classList.toggle("done", sec === 0);
+  }
+
+  function toggleQaTimer() {
+    const btn = document.getElementById("qaTimerBtn");
+    if (qaTimerInterval) {
+      clearInterval(qaTimerInterval);
+      qaTimerInterval = null;
+      btn.textContent = "▶ 繼續";
+      btn.classList.remove("running");
+      return;
+    }
+    if (qaRemainingMs <= 0) {
+      qaRemainingMs = getConfiguredMs();
+      qaLastWholeSec = Math.ceil(qaRemainingMs / 1000);
+    }
+    btn.textContent = "⏸ 暫停";
+    btn.classList.add("running");
+    const startAt = Date.now();
+    const initialMs = qaRemainingMs;
+
+    qaTimerInterval = setInterval(() => {
+      qaRemainingMs = Math.max(0, initialMs - (Date.now() - startAt));
+      const wholeSec = Math.ceil(qaRemainingMs / 1000);
+      if (wholeSec < qaLastWholeSec && wholeSec > 0 && wholeSec <= 3) playBeep(660, 0.12);
+      qaLastWholeSec = wholeSec;
+      updateTimerUI();
+      if (qaRemainingMs <= 0) {
+        clearInterval(qaTimerInterval);
+        qaTimerInterval = null;
+        btn.textContent = "▶ 再倒數";
+        btn.classList.remove("running");
+        playBeep(880, 0.45);
+      }
+    }, 50);
+  }
+
+  function resetQaTimer() {
+    if (qaTimerInterval) { clearInterval(qaTimerInterval); qaTimerInterval = null; }
+    qaRemainingMs = getConfiguredMs();
+    qaLastWholeSec = Math.ceil(qaRemainingMs / 1000);
+    const btn = document.getElementById("qaTimerBtn");
+    btn.textContent = "▶ 開始";
+    btn.classList.remove("running");
+    updateTimerUI();
+  }
+
+  // --- 分頁與抽籤邏輯 ---
+  function switchTab(tab) {
+    state.tab = tab;
+    state.tag = "全部";
+    state.lastPicked = null;
+    resetQaTimer();
+    document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+
+    const isGroup = tab === "group";
+    document.getElementById("lotteryArea").style.display = isGroup ? "none" : "flex";
+    document.getElementById("groupSection").classList.toggle("active", isGroup);
+    document.getElementById("qaTimerBar").style.display = tab === "qa" ? "flex" : "none";
+    document.getElementById("managerBox").classList.remove("open");
+
+    if (!isGroup) {
+      renderSubFilters();
+      updateCounter();
+      renderManager();
+      document.getElementById("resultTag").textContent = "準備就緒";
+      document.getElementById("resultText").textContent = "按下「抽一張」開始！";
+      document.getElementById("optionsBox").innerHTML = "";
+    }
+  }
+
+  function hasTagFilter(tab) {
+    return tab === "qa" || tab === "game";
+  }
+
+  function renderSubFilters() {
+    const box = document.getElementById("subFilters");
+    if (!hasTagFilter(state.tab)) { box.innerHTML = ""; return; }
+    const tags = ["全部", ...new Set(state.data[state.tab].map(item => item.tag))];
+    box.innerHTML = tags.length > 2 ? tags.map(t =>
+      `<button class="chip ${t === state.tag ? 'active' : ''}" onclick="selectTag('${escapeHtml(t)}')">${escapeHtml(t)}</button>`
+    ).join("") : "";
+  }
+
+  function selectTag(tag) {
+    state.tag = tag;
+    renderSubFilters();
+    updateCounter();
+  }
+
+  function getPool() {
+    return state.data[state.tab].filter(item =>
+      (!hasTagFilter(state.tab) || state.tag === "全部" || item.tag === state.tag) &&
+      !state.drawn[state.tab].has(item.text)
+    );
+  }
+
+  function updateCounter() {
+    const total = state.data[state.tab].filter(item => !hasTagFilter(state.tab) || state.tag === "全部" || item.tag === state.tag).length;
+    const left = getPool().length;
+    document.getElementById("counter").textContent = `剩餘 ${left} / ${total}`;
+  }
+
+  function draw(isSkip) {
+    if (state.isRolling) return;
+    if (state.tab === "qa") resetQaTimer();
+    if (isSkip && state.lastPicked) {
+      state.drawn[state.tab].delete(state.lastPicked.text);
+    }
+    let pool = getPool();
+    if (isSkip && state.lastPicked && pool.length > 1) {
+      pool = pool.filter(item => item.text !== state.lastPicked.text);
+    }
+    if (pool.length === 0) {
+      document.getElementById("resultTag").textContent = "抽完囉！";
+      document.getElementById("resultText").textContent = "這分類都抽完了，按「重置已抽」再玩一次～";
+      document.getElementById("optionsBox").innerHTML = "";
+      return;
+    }
+
+    state.isRolling = true;
+    const tagEl = document.getElementById("resultTag");
+    const textEl = document.getElementById("resultText");
+    const optEl = document.getElementById("optionsBox");
+    optEl.innerHTML = "";
+
+    let ticks = 0;
+    const timer = setInterval(() => {
+      const r = pool[Math.floor(Math.random() * pool.length)];
+      tagEl.textContent = r.tag;
+      textEl.textContent = r.text;
+      ticks++;
+      if (ticks > 10) {
+        clearInterval(timer);
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        state.drawn[state.tab].add(picked.text);
+        state.lastPicked = picked;
+        tagEl.textContent = picked.tag;
+        textEl.textContent = picked.text;
+        if (picked.options && picked.options.length > 0) {
+          optEl.innerHTML = picked.options.map((o, idx) =>
+            `<div class="option-pill">${String.fromCharCode(65 + idx)}. ${escapeHtml(o)}</div>`
+          ).join("");
+        }
+        updateCounter();
+        state.isRolling = false;
+        if (isSkip) showToast("已跳過上一題並換新題目");
+      }
+    }, 50);
+  }
+
+  function resetDrawn() {
+    state.drawn[state.tab].clear();
+    state.lastPicked = null;
+    if (state.tab === "qa") resetQaTimer();
+    updateCounter();
+    document.getElementById("resultText").textContent = "已重置！可以重新抽籤囉～";
+    document.getElementById("optionsBox").innerHTML = "";
+  }
+
+  // --- 下方可收合題庫管理（新增列＋逐排刪除） ---
+  function toggleManager() {
+    document.getElementById("managerBox").classList.toggle("open");
+  }
+
+  function renderManager() {
+    const tab = state.tab;
+    const items = state.data[tab];
+    document.getElementById("managerTitle").textContent = `📝 管理「${TAB_NAMES[tab]}」題庫（共 ${items.length} 題）`;
+
+    // 1. 動態產生新增列
+    const addRow = document.getElementById("addRow");
+    if (tab === "qa") {
+      addRow.innerHTML = `
+        <select id="newQaType" onchange="toggleQaOptInput()">
+          <option value="填空題">填空題</option>
+          <option value="選擇題">選擇題</option>
+        </select>
+        <input type="text" id="newText" class="grow" placeholder="輸入題目內容...">
+        <input type="text" id="newOpts" class="grow" placeholder="選項用逗號隔開（例：選項A, 選項B）" style="display:none;">
+        <button class="btn-add" onclick="addItem()">＋ 新增</button>
+      `;
+    } else if (tab === "game") {
+      const existingTags = [...new Set(items.map(i => i.tag))];
+      addRow.innerHTML = `
+        <input type="text" id="newGameTag" class="tag-input" list="gameTagList" placeholder="道具（例：無道具）">
+        <datalist id="gameTagList">${existingTags.map(t => `<option value="${escapeHtml(t)}">`).join("")}</datalist>
+        <input type="text" id="newText" class="grow" placeholder="輸入遊戲名稱與玩法...">
+        <button class="btn-add" onclick="addItem()">＋ 新增</button>
+      `;
+    } else {
+      addRow.innerHTML = `
+        <input type="text" id="newText" class="grow" placeholder="輸入新的${TAB_NAMES[tab]}內容...">
+        <button class="btn-add" onclick="addItem()">＋ 新增</button>
+      `;
+    }
+
+    // 2. 產生逐排清單＋刪除鈕
+    const listEl = document.getElementById("itemList");
+    if (items.length === 0) {
+      listEl.innerHTML = `<div style="text-align:center; color:var(--muted); padding:16px;">目前沒有題目，從上方新增一題吧！</div>`;
+      return;
+    }
+    listEl.innerHTML = items.map((item, idx) => `
+      <div class="item-row">
+        <div class="item-content">
+          ${hasTagFilter(tab) ? `<span class="item-tag">${escapeHtml(item.tag)}</span>` : ""}
+          <span>${escapeHtml(item.text)}</span>
+          ${item.options && item.options.length ? `<div class="item-opts">選項：${item.options.map(escapeHtml).join(" / ")}</div>` : ""}
+        </div>
+        <button class="btn-del" onclick="deleteItem(${idx})">🗑️ 刪除</button>
+      </div>
+    `).join("");
+  }
+
+  function toggleQaOptInput() {
+    const isChoice = document.getElementById("newQaType").value === "選擇題";
+    document.getElementById("newOpts").style.display = isChoice ? "block" : "none";
+  }
+
+  function addItem() {
+    const tab = state.tab;
+    const textInput = document.getElementById("newText");
+    const text = textInput.value.trim();
+    if (!text) { showToast("⚠️ 請先輸入內容"); return; }
+
+    let newItem;
+    if (tab === "qa") {
+      const type = document.getElementById("newQaType").value;
+      const optsRaw = document.getElementById("newOpts").value;
+      const options = type === "選擇題" ? optsRaw.split(/[,，]/).map(s => s.trim()).filter(Boolean) : [];
+      newItem = { tag: type, text, options };
+    } else if (tab === "game") {
+      const tag = document.getElementById("newGameTag").value.trim() || "無道具";
+      newItem = { tag, text, options: [] };
+    } else {
+      newItem = { tag: TAB_NAMES[tab], text, options: [] };
+    }
+
+    state.data[tab].unshift(newItem); // 放最上面方便立刻看到
+    saveData();
+    renderSubFilters();
+    updateCounter();
+    renderManager();
+    showToast("✅ 已新增到題庫！");
+  }
+
+  function deleteItem(index) {
+    const tab = state.tab;
+    const removed = state.data[tab].splice(index, 1)[0];
+    if (removed) state.drawn[tab].delete(removed.text);
+    saveData();
+    renderSubFilters();
+    updateCounter();
+    renderManager();
+    showToast("🗑️ 已刪除該題目");
+  }
+
+  function resetCurrentTabDefault() {
+    const tab = state.tab;
+    if (!confirm(`確定要將「${TAB_NAMES[tab]}」恢復為預設題庫嗎？`)) return;
+    state.data[tab] = makeDefaults()[tab];
+    state.drawn[tab].clear();
+    saveData();
+    state.tag = "全部";
+    renderSubFilters();
+    updateCounter();
+    renderManager();
+    showToast("✅ 已恢復本頁預設題庫");
+  }
+
+  // --- 任務分組 ---
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function assignTasks() {
+    const boysRaw = document.getElementById("inputBoys").value;
+    const girlsRaw = document.getElementById("inputGirls").value;
+    const tasksRaw = document.getElementById("inputTasks").value;
+    localStorage.setItem("party_v3_boys", boysRaw);
+    localStorage.setItem("party_v3_girls", girlsRaw);
+    localStorage.setItem("party_v3_tasks", tasksRaw);
+
+    const boys = shuffle(boysRaw.split(/[\n,，]/).map(s => s.trim()).filter(Boolean)).map(n => ({ name: n, g: "m" }));
+    const girls = shuffle(girlsRaw.split(/[\n,，]/).map(s => s.trim()).filter(Boolean)).map(n => ({ name: n, g: "f" }));
+
+    const mixed = [];
+    const maxLen = Math.max(boys.length, girls.length);
+    for (let i = 0; i < maxLen; i++) {
+      if (boys[i]) mixed.push(boys[i]);
+      if (girls[i]) mixed.push(girls[i]);
+    }
+
+    const tasks = tasksRaw.split("\n").map(l => l.trim()).filter(Boolean).map(line => {
+      const parts = line.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+      return { name: parts[0], count: Math.max(1, parseInt(parts[1], 10) || 2) };
+    });
+
+    const out = document.getElementById("groupResults");
+    let cursor = 0;
+    let html = tasks.map(t => {
+      const members = mixed.slice(cursor, cursor + t.count);
+      cursor += t.count;
+      const tags = members.map(m => `<span class="member-tag member-${m.g}">${escapeHtml(m.name)}</span>`).join("");
+      return `<div class="task-card">
+        <h3><span>${escapeHtml(t.name)}</span><span style="color:var(--muted);font-size:0.85rem;">${members.length}/${t.count}人</span></h3>
+        <div>${tags || '<span style="color:var(--muted)">人數不足</span>'}</div>
+      </div>`;
+    }).join("");
+
+    if (cursor < mixed.length) {
+      const rest = mixed.slice(cursor).map(m => `<span class="member-tag member-${m.g}">${escapeHtml(m.name)}</span>`).join("");
+      html += `<div class="task-card" style="border-style:dashed;">
+        <h3><span>✨ 機動／自由組</span><span style="color:var(--muted);font-size:0.85rem;">${mixed.length - cursor}人</span></h3>
+        <div>${rest}</div>
+      </div>`;
+    }
+    out.innerHTML = html;
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s]));
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toastMsg");
+    el.textContent = msg;
+    setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 2500);
+  }
+
+  // 初始化
+  document.getElementById("inputBoys").value = localStorage.getItem("party_v3_boys") ?? "男生A, 男生B, 男生C, 男生D";
+  document.getElementById("inputGirls").value = localStorage.getItem("party_v3_girls") ?? "女生A, 女生B, 女生C, 女生D";
+  document.getElementById("inputTasks").value = localStorage.getItem("party_v3_tasks") ?? "買菜採購, 2\n備菜切料, 3\n生火烤肉, 3";
+  document.getElementById("qaSecondsInput").value = localStorage.getItem("party_v3_qa_sec") ?? "5";
+
+  renderSubFilters();
+  updateCounter();
+  renderManager();
+  resetQaTimer();
+</script>
+</body>
+</html>
